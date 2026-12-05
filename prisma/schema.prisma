@@ -1,0 +1,215 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String         @id @default(cuid())
+  email           String         @unique
+  name            String
+  passwordHash    String
+  roleId          String
+  role            Role           @relation(fields: [roleId], references: [id])
+  title           String         @default("")
+  phone           String         @default("")
+  timezone        String         @default("America/New_York")
+  notifyPriceDrop Boolean        @default(true)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  products        Product[]
+  dealNotes       DealNote[]     @relation("NoteAuthor")
+  notifications   Notification[]
+  auditLogs       AuditLog[]
+  blogPosts       BlogPost[]     @relation("BlogAuthor")
+  jobs            Job[]          @relation("JobCreator")
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  name        String           @unique
+  description String
+  users       User[]
+  permissions RolePermission[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  key         String           @unique
+  description String
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model Product {
+  id               String       @id @default(cuid())
+  name             String
+  category         String
+  targetPriceCents Int
+  notes            String       @default("")
+  userId           String
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  offers           Offer[]
+  alerts           PriceAlert[]
+  dealNotes        DealNote[]
+
+  @@index([userId])
+  @@index([category])
+}
+
+model Offer {
+  id         String   @id @default(cuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  store      String
+  priceCents Int
+  url        String
+  inStock    Boolean  @default(true)
+  seenAt     DateTime @default(now())
+  createdAt  DateTime @default(now())
+
+  @@index([productId])
+  @@index([inStock])
+}
+
+model PriceAlert {
+  id             String   @id @default(cuid())
+  productId      String
+  product        Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  thresholdCents Int
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([productId, active])
+}
+
+model DealNote {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  authorId  String?
+  author    User?    @relation("NoteAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, read])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String   @default("")
+  meta      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entity])
+}
+
+model MediaAsset {
+  id        String   @id @default(cuid())
+  filename  String
+  mimeType  String
+  sizeBytes Int
+  alt       String   @default("")
+  url       String
+  createdAt DateTime @default(now())
+}
+
+model Setting {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String
+}
+
+model BlogPost {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  excerpt     String
+  content     String
+  published   Boolean  @default(false)
+  authorId    String?
+  author      User?    @relation("BlogAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  publishedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  company   String   @default("")
+  plan      String   @default("")
+  message   String
+  createdAt DateTime @default(now())
+}
+
+model Testimonial {
+  id       String  @id @default(cuid())
+  quote    String
+  author   String
+  title    String
+  company  String
+  featured Boolean @default(true)
+}
+
+model PricingPlan {
+  id                String  @id @default(cuid())
+  name              String
+  priceMonthlyCents Int
+  description       String
+  features          String
+  highlighted       Boolean @default(false)
+  sortOrder         Int     @default(0)
+}
+
+model Job {
+  id          String    @id @default(cuid())
+  type        String
+  payload     String
+  status      String    @default("pending")
+  attempts    Int       @default(0)
+  lastError   String    @default("")
+  runAt       DateTime  @default(now())
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdById String?
+  createdBy   User?     @relation("JobCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([status, runAt])
+}
